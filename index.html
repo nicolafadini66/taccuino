@@ -11,7 +11,7 @@
 <script>/* versione campo (telefono, solo immissione dati) o completa: ?modo=campo / ?modo=completo, ricordata sul dispositivo */
 (function(){var m=null;try{m=new URLSearchParams(location.search).get('modo');if(m)localStorage.setItem('taccuino-modo',m==='campo'?'campo':'completo');m=m||localStorage.getItem('taccuino-modo')}catch(e){}
 window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.classList.add('campo')})();</script>
-<script>window.TACCUINO_BUILD="27/11/2026 16:20";</script>
+<script>window.TACCUINO_BUILD="27/11/2026 16:40";</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-family:system-ui,sans-serif;font-size:14px}img{max-width:100%}[hidden]{display:none!important}html.campo #tab-controlli,html.campo #tab-ricerca,html.campo #tab-validare,html.campo #tab-scavo,html.campo #tab-report,html.campo #btnMatrix,html.campo #qMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;color:inherit;background:var(--surface);cursor:pointer;font:inherit;font-size:13px;font-weight:600}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:var(--accent);color:var(--on-accent)}button.mx-btn{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;gap:7px;cursor:pointer}button.mx-btn svg{width:15px;height:15px}
 </style>
 </head>
@@ -1745,6 +1745,35 @@ function createFromMissing(iss){
 }
 
 /* ================= Esportazioni ================= */
+const FS_KEY='scavo:',FS_SC=()=>S.cur;
+/* ---- Cartella dello scavo sul computer: ogni esportazione si apre già nella sottocartella giusta (Chrome/Edge su PC) ---- */
+const FS_OK=typeof window.showSaveFilePicker==='function'&&typeof window.showDirectoryPicker==='function'&&!/iPhone|iPad|Android/i.test(navigator.userAgent);
+function fsIdb(){return new Promise((ok,ko)=>{const r=indexedDB.open('taccuino-cartelle',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function fsGet(k){try{const d=await fsIdb();return await new Promise(ok=>{const q=d.transaction('h').objectStore('h').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function fsPut(k,v){try{const d=await fsIdb();await new Promise(ok=>{const t=d.transaction('h','readwrite');t.objectStore('h').put(v,k);t.oncomplete=ok;t.onerror=ok})}catch(e){}}
+function fsSub(name){const n=String(name).toLowerCase();
+  if(/^report/.test(n))return'Report';if(/^(elenco|ricerca)/.test(n)||/\.(xlsx|csv)$/.test(n))return'Elenchi';if(/^sezion/.test(n))return'Sezioni';
+  if(/matrix/.test(n)||/\.(svg|png)$/.test(n))return'Matrix';if(/^(backup|archivio)/.test(n)||/\.json$/.test(n))return'Dati';return'Schede US'}
+async function fsPerm(h,ask){try{if(await h.queryPermission({mode:'readwrite'})==='granted')return true;return ask&&await h.requestPermission({mode:'readwrite'})==='granted'}catch(e){return false}}
+async function fsCartella(scId){return scId?await fsGet(FS_KEY+scId):null}
+async function fsScegli(scId){let h;try{h=await showDirectoryPicker({id:'taccuino-scavo',mode:'readwrite'})}catch(e){return null}await fsPut(FS_KEY+scId,h);return h}
+async function fsScrivi(dir,name,blob){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close()}
+/* true = gestito (salvato o annullato); false = usa il download normale */
+async function fsSave(name,blob,scId){
+  if(!FS_OK||!scId)return false;
+  const sub=fsSub(name);let base=await fsCartella(scId);
+  if(!base){toast('Scegli la cartella di questo scavo sul computer: le esportazioni andranno lì, nelle sottocartelle Schede US, Report, Elenchi.');
+    base=await fsScegli(scId);if(!base)return true;
+    try{const d=await base.getDirectoryHandle(sub,{create:true});await fsScrivi(d,name,blob);toast(`Salvato in ${base.name} / ${sub} / ${name}`);fsLabel();return true}catch(e){return false}}
+  let start=base,dir=null;if(await fsPerm(base,true)){try{dir=await base.getDirectoryHandle(sub,{create:true});start=dir}catch(e){}}
+  try{const fh=await showSaveFilePicker({suggestedName:name,startIn:start});const w=await fh.createWritable();await w.write(blob);await w.close();toast(`${name} salvato`);return true}
+  catch(e){if(e&&e.name==='AbortError')return true;
+    if(dir){try{await fsScrivi(dir,name,blob);toast(`Salvato in ${base.name} / ${sub} / ${name}`);return true}catch(e2){}}
+    return false}
+}
+async function fsLabel(){const el=document.getElementById('fsNome');if(!el)return;const h=await fsCartella(FS_SC());el.textContent=h?h.name:'non ancora scelta'}
+function fsPanel(){return FS_OK?`<div class="fsrow" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px"><span>Cartella sul computer: <b id="fsNome">…</b></span><button type="button" id="fsCambia">Scegli o cambia cartella</button><span class="note" style="flex-basis:100%;margin:0">Le esportazioni si aprono qui, nelle sottocartelle Schede US, Report ed Elenchi.</span></div>`:''}
+function fsBind(){const b=document.getElementById('fsCambia');if(!b)return;fsLabel();b.onclick=async()=>{const h=await fsScegli(FS_SC());if(h){toast('Cartella dello scavo: '+h.name);fsLabel()}}}
 async function offerFile(name,data){
   const blob=data instanceof Blob?data:new Blob([data]);
   if(downloads){
@@ -1752,6 +1781,7 @@ async function offerFile(name,data){
     catch(e){if(e.code!=='declined')toast(e.code==='rate_limited'?'Un salvataggio è già in corso.':'Salvataggio non riuscito: '+(e.message||e.code))}
     return;
   }
+  if(await fsSave(name,blob,S.cur))return;
   try{const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
     if(STANDALONE&&navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:name});return}}
   catch(e){if(e&&e.name==='AbortError')return}
@@ -2658,6 +2688,7 @@ function renderScavo(){
   ${sc?`<section class="panel"><h3>Dati dello scavo</h3><p class="note">Compaiono in testa a ogni scheda esportata. Cantiere e saggio sono i valori proposti per le nuove US.${isSocio()?'':' Li modificano solo i soci.'}</p>${form(sc,'sc')}</section>
 `:''}
   <section class="panel"><h3>Esporta</h3>
+    ${sc?fsPanel():''}
     ${sc?`<div><b>Elenco US</b><p class="note">Con le stesse colonne del tuo foglio ELENCO_US_SCHEDE, così puoi incollarlo o usarlo con le unioni di documenti che hai già.</p>
     <div class="exp"><button id="eXlsx" ${rs.length?'':'disabled'}>Foglio Excel (.xlsx)</button><button id="eCsv" ${rs.length?'':'disabled'}>CSV</button></div></div>
     <div><b>Schede per la consegna in Soprintendenza</b><p class="note">In ordine di numero. Le schede da completare escono solo se le includi, con la dicitura “BOZZA”.</p>
@@ -2681,6 +2712,7 @@ function renderScavo(){
   if(sc)m.querySelectorAll('[id^="sc-"][data-sk]').forEach(el=>el.onchange=()=>{sc[el.dataset.sk]=skVal(el);if(String(sc.localita||'').trim()||String(sc.area||'').trim())sc.nome=scavoName(sc);nomePrev('sc',sc);saveScavo(sc);if(el.dataset.sk==='ente')learnVocab('ente',el.value,'');renderHeader()});
   const meI=$('#me');if(meI)meI.onchange=e=>{S.me=e.target.value.trim();persist();registerMe()};
   const lo=$('#logout');if(lo)lo.onclick=logout;
+  fsBind();
   if(sc)bindRespPanel(sc);if(isOwnerV)bindRolesPanel();
   if(sc)m.querySelectorAll('[data-prot]').forEach(c=>c.onchange=()=>{sc.protetti=[...m.querySelectorAll('[data-prot]:checked')].map(x=>x.dataset.prot);saveScavo(sc)});
   const nm=s=>safe(s?.nome||s?.localita);
