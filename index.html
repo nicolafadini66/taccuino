@@ -11,7 +11,7 @@
 <script>/* versione campo (telefono, solo immissione dati) o completa: ?modo=campo / ?modo=completo, ricordata sul dispositivo */
 (function(){var m=null;try{m=new URLSearchParams(location.search).get('modo');if(m)localStorage.setItem('taccuino-modo',m==='campo'?'campo':'completo');m=m||localStorage.getItem('taccuino-modo')}catch(e){}
 window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.classList.add('campo')})();</script>
-<script>window.TACCUINO_BUILD="27/11/2026 16:10";</script>
+<script>window.TACCUINO_BUILD="27/11/2026 16:20";</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-family:system-ui,sans-serif;font-size:14px}img{max-width:100%}[hidden]{display:none!important}html.campo #tab-controlli,html.campo #tab-ricerca,html.campo #tab-validare,html.campo #tab-scavo,html.campo #tab-report,html.campo #btnMatrix,html.campo #qMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;color:inherit;background:var(--surface);cursor:pointer;font:inherit;font-size:13px;font-weight:600}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:var(--accent);color:var(--on-accent)}button.mx-btn{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;gap:7px;cursor:pointer}button.mx-btn svg{width:15px;height:15px}
 </style>
 </head>
@@ -1883,7 +1883,12 @@ function campoSoloNuovo(){if(!(window.MODO_CAMPO&&S.view==='scavo'))return;const
   if(!m.querySelector('#nsGo')){m.insertAdjacentHTML('afterbegin','<p class="muted">Solo il responsabile o un socio può creare uno scavo.</p>')}
   if(!m.querySelector('#campoAnn')){m.insertAdjacentHTML('afterbegin','<div class="row" style="margin:6px 0 10px"><button type="button" id="campoAnn">← Torna all’elenco</button></div>');$('#campoAnn').onclick=()=>{S.campoNuovo=false;go('elenco')}}
   setTimeout(()=>$('#ns-localita')?.focus(),30)}
+/* la versione completa è riservata a responsabile e soci: un collaboratore viene portato alla versione campo */
+function soloCampoPerCollaboratori(){if(window.MODO_CAMPO||!(typeof API!=='undefined'&&API.user&&API.user.ruolo==='collaboratore'))return false;
+  try{localStorage.setItem('taccuino-modo','campo')}catch(e){}
+  const u=new URL(location.href);u.searchParams.set('modo','campo');location.replace(u.href);return true}
 function render(){
+  if(soloCampoPerCollaboratori())return;
   if(S.view!=='scavo')S.campoNuovo=false;
   if(window.MODO_CAMPO&&!['elenco','scheda'].includes(S.view)&&!(S.view==='scavo'&&S.campoNuovo))S.view='elenco';
   renderHeader();
