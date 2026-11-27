@@ -11,7 +11,7 @@
 <script>/* versione campo (telefono, solo immissione dati) o completa: ?modo=campo / ?modo=completo, ricordata sul dispositivo */
 (function(){var m=null;try{m=new URLSearchParams(location.search).get('modo');if(m)localStorage.setItem('taccuino-modo',m==='campo'?'campo':'completo');m=m||localStorage.getItem('taccuino-modo')}catch(e){}
 window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.classList.add('campo')})();</script>
-<script>window.TACCUINO_BUILD="28/10/2026 18:20";</script>
+<script>window.TACCUINO_BUILD="27/11/2026 08:00";</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-family:system-ui,sans-serif;font-size:14px}img{max-width:100%}[hidden]{display:none!important}html.campo #tab-controlli,html.campo #tab-ricerca,html.campo #tab-validare,html.campo #tab-scavo,html.campo #btnMatrix,html.campo #qMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;color:inherit;background:var(--surface);cursor:pointer;font:inherit;font-size:13px;font-weight:600}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:var(--accent);color:var(--on-accent)}button.mx-btn{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;gap:7px;cursor:pointer}button.mx-btn svg{width:15px;height:15px}
 </style>
 </head>
@@ -606,31 +606,82 @@ function findCycles(recs,relOf=(r,k)=>r.rel?.[k]||[]){
   [...edges.keys()].sort(numSort).forEach(u=>{if(!col.get(u))dfs(u,[])});
   return out;
 }
-/* Scomposizione di una descrizione libera senza rete: rapporti con espressioni regolari, caratteri cercando le voci degli elenchi */
+/* Scomposizione di una descrizione libera senza rete: rapporti con espressioni regolari, caratteri cercando le voci degli elenchi.
+   Nella USM il testo è diviso in tratti (laterizi, elementi litici, legante): colore, consistenza, forma e posa vanno nella sezione giusta. */
 const REL_PAT=[['copertoda','copert[oa] da'],['tagliatoda','tagliat[oa] da'],['riempitoda','riempit[oa] da'],['gliappoggia','gli si appoggia(?:no)?'],
   ['siappoggia','si appoggia(?: a)?'],['silega','si lega(?: a| con)?'],['uguale','(?:è )?ugual[ei](?: a)?'],['copre','copre'],['taglia','taglia'],['riempie','riempie']];
 const ADJ2COMP={sabbios:'sabbia',limos:'limo',argillos:'argilla',ghiaios:'ghiaia',ciottolos:'ciottoli'};
+/* parole che aprono un tratto della descrizione della USM */
+const USM_GRP=[['lat','\\b(?:(?:frammenti|spezzoni|pezzame)\\s+(?:di\\s+)?)?(?:mattonell[ae]|mattone|mattoni|laterizi[oa]?|sesquipedal[ei]|bipedal[ei]|tegol[ae]|embric[ei]|copp[oi])\\b'],
+  ['lit','\\b(?:pietr[ae]|ciottol[ie]|tufo|calcar[ei]|calcarenit[ei]|arenari[ae]|selenit[ei]|trachit[ei]|marm[oi]|conci|concio|bozz[ae]|blocch?[ie]|scagli[ae]|lastr[ae]|lapide[ia])\\b'],
+  ['leg','\\b(?:malt[ae]|legant[ei]|legat[ieoa]|allettat[ieoa]|calce|giunt[oi]|lett[oi] di (?:posa|malta)|a secco|cemento)\\b']];
+/* voci in più riconosciute nel testo, oltre a quelle degli elenchi */
+const QX={lat_materiali:['mattoni','laterizi','coppi','sesquipedali','bipedali','mattonelle'],lat_colore:['rossastro','arancione','giallastro'],
+  lit_materiali:['ciottoli','arenaria','selenite','trachite','marmo','calcarenite','pietra'],lit_lavorazione:['lavorati','grezzi','non lavorati'],
+  lit_colore:['bianco','biancastro','grigiastro'],leg_tipo:['malta','argilla','cemento','a secco'],
+  leg_componenti:['ghiaino','ghiaia','cocciopesto','carboni','frammenti laterizi','grumi di calce','inclusi laterizi'],
+  leg_colore:['bianco','biancastro','grigio','grigiastro','giallastro','nocciola'],leg_consistenza:['tenace','compatta','friabile','sciolta','incoerente'],
+  leg_finitura:['a filo','arretrata','coprente','stilatura'],conservazione:['buono','discreto','mediocre','cattivo','pessimo','parzialmente conservato','rasato','spoliato'],
+  tecnica:['opera laterizia','opera incerta','opera quadrata','opera mista','opera listata','muratura a sacco','a filari regolari','a filari irregolari','a secco','a spina pesce']};
+/* espressioni equivalenti, ricondotte alla voce dell'elenco: [campo, espressione, voce] */
+const QSYN=[['lat_posa','spina\\s+(?:di\\s+)?pesce','spina pesce'],['lit_posa','spina\\s+(?:di\\s+)?pesce','spina pesce'],
+  ['lat_posa','(?:corsi|filari) orizzontali','filari orizzontali'],['lat_posa','(?:corsi|filari|giunti) sfalsat[ie]','sfalsati'],
+  ['lat_forma','(?:frammenti|spezzoni|frammentari|frammentat[ie])','spezzoni'],['lat_forma','(?:mattoni|laterizi) interi','rettangolari'],
+  ['lat_lavorazione','\\bcott[ie]\\b','cotti'],['lit_posa','(?:filari|corsi) regolari','corsi regolari'],['lit_posa','(?:filari|corsi) irregolari','corsi irregolari'],
+  ['lit_posa','(?:disordinat[ie]|alla rinfusa|senza ordine)','sparsi'],['leg_tipo','\\bmalt[ae]\\b','malta'],['leg_tipo','legat[ieoa] (?:con|da) argilla','argilla'],
+  ['leg_componenti','\\bcalce\\b','calce'],['leg_componenti','\\bsabbi[ae]\\b','sabbia'],['tecnica','\\ba sacco\\b','muratura a sacco']];
+const ORI={n:'N',s:'S',e:'E',o:'O',w:'O',ne:'NE',no:'NO',nw:'NO',se:'SE',so:'SO',sw:'SO',nord:'N',sud:'S',est:'E',ovest:'O',
+  nordest:'NE',nordovest:'NO',sudest:'SE',sudovest:'SO'};
 function localExtract(text,tipo,lists){
   const out={rel:{}};let rest=' '+text+' ';
   const numRe='(?:usm?\\s*)?(\\d+[a-z]?(?:\\s*(?:,|\\+|e|ed)\\s*(?:usm?\\s*)?\\d+[a-z]?)*)';
   REL_PAT.forEach(([k,pat])=>{const re=new RegExp('(?:^|[\\s,;.\\-–(])('+pat+')\\s+'+numRe,'gi');
     rest=rest.replace(re,(m,_,nums)=>{const arr=nums.split(/\s*(?:,|\+|\be\b|\bed\b)\s*/i).map(x=>x.replace(/^usm?\s*/i,'').trim().toUpperCase()).filter(Boolean);
       out.rel[k]=[...new Set([...(out.rel[k]||[]),...arr])];return ' '})});
-  const desc=rest.replace(/\s*[-–,;]\s*(?=[-–,;.]|$)/g,'').replace(/\s{2,}/g,' ').replace(/[\s,;\-–]+\.?\s*$/,'').trim();
+  const desc=rest.replace(/\s*[-–,;]\s*(?=[-–,;.]|$)/g,'').replace(/\.(\s*\.)+/g,'.').replace(/\s{2,}/g,' ').replace(/[\s,;\-–]+\.?\s*$/,'').trim();
   out.descrizione=desc?(desc.endsWith('.')?desc:desc+'.'):'';
-  const n=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const T=n(text),stem=w=>w.length>4?w.slice(0,-1):w;
-  const has=v=>{const words=n(v).split(/\s+/).map(w=>w.replace(/[^a-z0-9]/g,'')).filter(Boolean);if(!words.length)return-1;
-    const re=new RegExp('\\b'+words.map(w=>stem(w)+'[a-z]?').join('\\s+')+'\\b');const m=re.exec(T);return m?m.index:-1};
-  const pick=(k,multi)=>{const list=(lists[k]||[]).slice().sort((a,b)=>b.length-a.length);const found=[];const used=[];
-    list.forEach(v=>{const i=has(v);if(i<0)return;const e=i+n(v).length;if(used.some(([a,b])=>i<b&&e>a))return;used.push([i,e]);found.push([i,v])});
-    found.sort((a,b)=>a[0]-b[0]);if(!found.length)return;out[k]=multi?found.map(f=>f[1]).join(', '):found[0][1]};
-  ['colore','consistenza','definizione','conservazione','forma','pareti','fondo'].forEach(k=>pick(k,false));
-  ['organici','artificiali','elementiDatanti','geologici'].forEach(k=>pick(k,true));
-  const geo=new Set(String(out.geologici||'').split(', ').filter(Boolean));
-  Object.entries(ADJ2COMP).forEach(([a,c])=>{if(new RegExp('\\b'+a+'[aeio]\\b').test(T))geo.add(c)});
-  if(geo.size)out.geologici=[...geo].join(', ');
-  const interp=/(probabile|probabilmente|forse|interpretabile come|riferibile a)\s+([^.;\n–]+?)(?:\s+-\s+|\s*[.;\n–]|\s*$)/i.exec(rest);
+  const n=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const T=n(rest),stem=w=>w.length>4?w.slice(0,-1):w;
+  const hasIn=(v,S)=>{const words=n(v).split(/\s+/).map(w=>w.replace(/[^a-z0-9]/g,'')).filter(Boolean);if(!words.length)return-1;
+    const re=new RegExp('\\b'+words.map(w=>stem(w)+'[a-z]{0,2}').join('\\s+(?:di\\s+|a\\s+|in\\s+)?')+'\\b');const m=re.exec(S);return m?m.index:-1};
+  const voci=k=>[...new Set([...(lists[k]||[]),...(QX[k]||[])])].sort((a,b)=>b.length-a.length);
+  const pickIn=(k,multi,S)=>{const found=[],used=[];
+    voci(k).forEach(v=>{const i=hasIn(v,S);if(i<0)return;const e=i+n(v).length;if(used.some(([a,b])=>i<b&&e>a))return;used.push([i,e]);found.push([i,v])});
+    QSYN.forEach(([kk,pat,v])=>{if(kk!==k)return;const m=new RegExp(pat,'i').exec(S);if(m&&!found.some(f=>n(f[1])===n(v)))found.push([m.index,v])});
+    found.sort((a,b)=>a[0]-b[0]);if(!found.length)return;
+    const val=multi?[...new Set(found.map(f=>f[1]))].join(', '):found[0][1];
+    out[k]=out[k]&&multi?[...new Set([...out[k].split(', '),...val.split(', ')])].join(', '):(out[k]||val)};
+  /* misure: lunghezza, larghezza, altezza, spessore... (nella USM non quelle dei laterizi né dei giunti) */
+  const misure=S=>{const re=/\b(?:lungh\w*|largh\w*|altezz\w*|spessor\w*|profondit\w*|diametro|dimensioni|lung[oa]|larg[oa]|alt[oa]|spess[oa]|profond[oa]|conservat[oa]\s+per(?:\s+una\s+\w+)?)\s*(?:di\s+|max\.?\s*|massim[oa]\s+|minim[oa]\s+|circa\s+|conservat[oa]\s+)*(?:m|cm)?\s*\d+(?:[,.]\d+)?(?:\s*(?:[x×]|per)\s*\d+(?:[,.]\d+)?)*\s*(?:m|cm|mm)?(?=[\s,;.)]|$)/gi;
+    return(S.match(re)||[]).map(s=>s.trim().replace(/\s{2,}/g,' '))};
+  const ori=/\b(nord[\s-]?est|nord[\s-]?ovest|sud[\s-]?est|sud[\s-]?ovest|nord|sud|est|ovest|ne|no|nw|se|so|sw|n|s|e|o|w)\s*[-–\/]\s*(nord[\s-]?est|nord[\s-]?ovest|sud[\s-]?est|sud[\s-]?ovest|nord|sud|est|ovest|ne|no|nw|se|so|sw|n|s|e|o|w)\b/i.exec(text);
+  if(ori){const a=ORI[ori[1].toLowerCase().replace(/[\s-]/g,'')],b=ORI[ori[2].toLowerCase().replace(/[\s-]/g,'')];if(a&&b&&a!==b)out.orientamento=a+'-'+b}
+  ['periodo'].forEach(k=>pickIn(k,false,T));
+  if(tipo==='USM'){
+    /* tratti: dal punto in cui si nomina un materiale fino al materiale successivo o alla fine della frase */
+    const marks=[];USM_GRP.forEach(([g,pat])=>{const re=new RegExp(pat,'g');let m;while((m=re.exec(T)))marks.push([m.index,g])});
+    marks.sort((a,b)=>a[0]-b[0]);const seg={lat:'',lit:'',leg:''};let gen=T;
+    marks.forEach(([i,g],j)=>{let e=j+1<marks.length?marks[j+1][0]:T.length;const stop=T.slice(i).search(/[.;\n]/);if(stop>=0)e=Math.min(e,i+stop);
+      seg[g]+=' '+T.slice(i,e)+' ';});
+    gen=T.split('');marks.forEach(([i],j)=>{let e=j+1<marks.length?marks[j+1][0]:T.length;const stop=T.slice(i).search(/[.;\n]/);if(stop>=0)e=Math.min(e,i+stop);for(let x=i;x<e;x++)gen[x]=' '});gen=gen.join('');
+    ['definizione','funzioneStatica','conservazione','modulo'].forEach(k=>pickIn(k,false,T));
+    ['tecnica','elementiDatanti','finitureOpera'].forEach(k=>pickIn(k,true,T));
+    if(seg.lat.trim()){['lat_consistenza','lat_colore','lat_impasto'].forEach(k=>pickIn(k,false,seg.lat));['lat_materiali','lat_lavorazione','lat_forma','lat_posa'].forEach(k=>pickIn(k,true,seg.lat))}
+    if(seg.lit.trim()){['lit_consistenza','lit_forma','lit_colore'].forEach(k=>pickIn(k,false,seg.lit.replace(/(?:corsi|filari)\s+\S+/g,' ')));['lit_materiali','lit_lavorazione','lit_taglio','lit_posa'].forEach(k=>pickIn(k,true,seg.lit))}
+    if(seg.leg.trim()){['leg_tipo','leg_consistenza','leg_colore'].forEach(k=>pickIn(k,false,seg.leg));['leg_componenti','leg_finitura'].forEach(k=>pickIn(k,true,seg.leg));
+      const sp=/(\d+(?:[,.]\d+)?)\s*(?:-|–|÷|\/|a)\s*(\d+(?:[,.]\d+)?)\s*(cm|mm)/.exec(seg.leg)||/(\d+(?:[,.]\d+)?)\s*(cm|mm)/.exec(seg.leg);
+      if(sp&&/spess|giunt|lett/.test(seg.leg)){if(sp[3]){out.leg_spessMin=sp[1]+' '+sp[3];out.leg_spessMax=sp[2]+' '+sp[3]}else out.leg_spessMax=sp[1]+' '+sp[2]}}
+    const mod=/\bmodulo\s+(?:di\s+)?([^.;]+?)(?=\s*[.;]|\s*$)/.exec(T);if(mod)out.modulo=mod[1].trim();
+    const ms=misure(gen+' '+seg.lit.replace(/\d+(?:[,.]\d+)?\s*[x×]\s*\d+[^ ]*/g,' '));if(ms.length)out.misure=ms.join('; ');
+  }else{
+    ['colore','consistenza','definizione','conservazione','forma','pareti','fondo'].forEach(k=>pickIn(k,false,T));
+    ['organici','artificiali','elementiDatanti','geologici'].forEach(k=>pickIn(k,true,T));
+    const geo=new Set(String(out.geologici||'').split(', ').filter(Boolean));
+    Object.entries(ADJ2COMP).forEach(([a,c])=>{if(new RegExp('\\b'+a+'[aeio]\\b').test(T))geo.add(c)});
+    if(geo.size)out.geologici=[...geo].join(', ');
+    const ms=misure(T);if(ms.length)out.misure=ms.join('; ');
+  }
+  const interp=/(probabile|probabilmente|forse|interpretabile come|riferibile a|pertinente a)\s+([^.;\n–]+?)(?:\s+-\s+|\s*[.;\n–]|\s*$)/i.exec(rest);
   if(interp)out.interpretazione=interp[2].trim();
   if(out.descrizione)out.descrizione=out.descrizione[0].toUpperCase()+out.descrizione.slice(1);
   return out;
@@ -2142,7 +2193,7 @@ let quickState=null;
 const QUICK_KEYS=['definizione','geologici','organici','artificiali','colore','consistenza','conservazione','misure','forma','pareti','fondo','orientamento',
   'elementiDatanti','reperti','interpretazione','datazione','periodo','fase','attivita','osservazioni','descrizione','tecnica','funzioneStatica','modulo',
   'lat_materiali','lat_lavorazione','lat_consistenza','lat_forma','lat_colore','lat_impasto','lat_posa','lit_materiali','lit_lavorazione','lit_consistenza','lit_forma','lit_colore','lit_taglio','lit_posa',
-  'materialiAltro','leg_tipo','leg_consistenza','leg_componenti','leg_colore','leg_finitura','leganteAltro','finitureOpera'];
+  'materialiAltro','leg_tipo','leg_consistenza','leg_componenti','leg_colore','leg_finitura','leg_spessMax','leg_spessMin','leganteAltro','finitureOpera'];
 function quickRevHtml(r){
   const q=quickState;if(!q||q.id!==r.id)return'';
   if(q.busy)return'<div class="ocr">Scompongo il testo…</div>';
