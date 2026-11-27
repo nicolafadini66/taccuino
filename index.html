@@ -11,7 +11,7 @@
 <script>/* versione campo (telefono, solo immissione dati) o completa: ?modo=campo / ?modo=completo, ricordata sul dispositivo */
 (function(){var m=null;try{m=new URLSearchParams(location.search).get('modo');if(m)localStorage.setItem('taccuino-modo',m==='campo'?'campo':'completo');m=m||localStorage.getItem('taccuino-modo')}catch(e){}
 window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.classList.add('campo')})();</script>
-<script>window.TACCUINO_BUILD="27/11/2026 16:40";</script>
+<script>window.TACCUINO_VER="2.0";window.TACCUINO_BUILD="27/11/2026 16:50";window.verNome=function(v,b){return 'versione '+(v||'—')+(b?' · '+String(b).split(' ')[0]:'')};</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-family:system-ui,sans-serif;font-size:14px}img{max-width:100%}[hidden]{display:none!important}html.campo #tab-controlli,html.campo #tab-ricerca,html.campo #tab-validare,html.campo #tab-scavo,html.campo #tab-report,html.campo #btnMatrix,html.campo #qMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;color:inherit;background:var(--surface);cursor:pointer;font:inherit;font-size:13px;font-weight:600}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:var(--accent);color:var(--on-accent)}button.mx-btn{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;gap:7px;cursor:pointer}button.mx-btn svg{width:15px;height:15px}
 </style>
 </head>
@@ -1216,7 +1216,7 @@ function renderLogin(){
     ${API.url?'':`<label class="f"><span>Indirizzo dell’archivio</span><input id="lgUrl" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>`}
     <label class="f"><span>Nome utente</span><input id="lgUser" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username"></label>
     <label class="f"><span>PIN</span><input id="lgPin" type="password" inputmode="numeric" autocomplete="current-password"></label>
-    <button class="primary" id="lgGo" style="align-self:flex-start">Entra</button><div id="lgMsg" class="note" role="status"></div><div class="note" style="opacity:.6;font-size:12px">Versione app: ${esc(window.TACCUINO_BUILD||'—')}</div>
+    <button class="primary" id="lgGo" style="align-self:flex-start">Entra</button><div id="lgMsg" class="note" role="status"></div><div class="note" style="opacity:.6;font-size:12px">Versione app: ${esc((window.TACCUINO_VER||'—')+' · '+String(window.TACCUINO_BUILD||'').split(' ')[0])}</div>
     ${API.url?'<button class="ghost" id="lgOther" style="align-self:flex-start">Collegati a un altro archivio</button>':''}</section>`;
   const go=async()=>{let url=API.url;if(!url){const raw=$('#lgUrl').value.trim(),m=/https?:\/\/\S+/i.exec(raw);url=m?m[0].replace(/^https?/i,x=>x.toLowerCase()).replace(/[)\].,;"'»]+$/,''):raw}const u=$('#lgUser').value.trim(),pin=$('#lgPin').value.trim();
     if(!/^https:\/\/script\.google(usercontent)?\.com\//i.test(url)&&!/^http:\/\/localhost[:/]/.test(url)){$('#lgMsg').textContent='L’indirizzo dell’archivio deve iniziare con https://script.google.com/';return}
@@ -1235,7 +1235,7 @@ function installPwa(){
     add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'mobile-web-app-capable',content:'yes'});
     add('meta',{name:'apple-mobile-web-app-title',content:window.MODO_CAMPO?'Scavo campo':'Taccuino'});add('meta',{name:'theme-color',content:'#1B221F'});
     if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-    const vb=document.createElement('div');vb.id='verTag';vb.textContent='versione '+(window.TACCUINO_BUILD||'—');
+    const vb=document.createElement('div');vb.id='verTag';vb.textContent=verNome(window.TACCUINO_VER,window.TACCUINO_BUILD);
     vb.style.cssText='position:fixed;right:8px;bottom:4px;font-size:10px;opacity:.45;pointer-events:none;z-index:5';document.body.append(vb);
     checkUpdate();setInterval(checkUpdate,30*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
   }catch(e){}
@@ -1251,7 +1251,7 @@ async function checkUpdate(){
     try{const reg=await navigator.serviceWorker?.getRegistration();reg&&reg.update()}catch(e){}
     const bar=document.createElement('div');bar.id='updBar';bar.setAttribute('role','status');
     bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;background:#1B221F;color:#fff;padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.3);max-width:calc(100% - 32px)';
-    bar.innerHTML='<span>È disponibile una nuova versione dell’app.</span><button type="button" style="background:#F3E63F;color:#1b1606;border:0;border-radius:8px;padding:8px 12px;font-weight:700">Aggiorna ora</button>';
+    const nv=/TACCUINO_VER="([^"]+)"/.exec(t);bar.innerHTML='<span>È disponibile la '+(nv?'versione '+nv[1]:'nuova versione')+' dell’app.</span><button type="button" style="background:#F3E63F;color:#1b1606;border:0;border-radius:8px;padding:8px 12px;font-weight:700">Aggiorna ora</button>';
     bar.querySelector('button').onclick=()=>location.reload();document.body.append(bar);
   }catch(e){}
 }
