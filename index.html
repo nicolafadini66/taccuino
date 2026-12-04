@@ -11,7 +11,7 @@
 <script>/* versione campo (telefono, solo immissione dati) o completa: ?modo=campo / ?modo=completo, ricordata sul dispositivo */
 (function(){var m=null;try{m=new URLSearchParams(location.search).get('modo');if(m)localStorage.setItem('taccuino-modo',m==='campo'?'campo':'completo');m=m||localStorage.getItem('taccuino-modo')}catch(e){}
 window.MODO_CAMPO=(m==='campo');if(window.MODO_CAMPO)document.documentElement.classList.add('campo')})();</script>
-<script>window.TACCUINO_VER="2.2";window.TACCUINO_BUILD="04/12/2026 16:30";window.verNome=function(v,b){return 'versione '+(v||'—')+(b?' · '+String(b).split(' ')[0]:'')};</script>
+<script>window.TACCUINO_VER="2.3";window.TACCUINO_BUILD="04/12/2026 17:00";window.verNome=function(v,b){return 'versione '+(v||'—')+(b?' · '+String(b).split(' ')[0]:'')};</script>
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-family:system-ui,sans-serif;font-size:14px}img{max-width:100%}[hidden]{display:none!important}html.campo #tab-controlli,html.campo #tab-ricerca,html.campo #tab-validare,html.campo #tab-scavo,html.campo #tab-report,html.campo #btnMatrix,html.campo #qMx{display:none!important}html.campo .solo-completa{display:none!important}html:not(.campo) .solo-campo{display:none!important}#toCompleta::before,#campoEsci::before{display:none}#toCompleta,#campoEsci{text-decoration:none;color:inherit;background:var(--surface);cursor:pointer;font:inherit;font-size:13px;font-weight:600}.campo-tag{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:5px;margin-left:8px;vertical-align:middle}.campo-tag{background:var(--accent);color:var(--on-accent)}button.mx-btn{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;gap:7px;cursor:pointer}button.mx-btn svg{width:15px;height:15px}
 </style>
 </head>
@@ -2554,14 +2554,14 @@ const rptLabel=k=>[...allFields('US'),...allFields('USM')].find(f=>f.k===k)?.l||
 function rptName(ext){const R=rptState(),sc=curScavo();return `Report_${String(R.numero||'').padStart(2,'0')}_${safe(sc?.nome||sc?.localita)}.${ext}`}
 function rptDocx(B){
   const F='Century Gothic';
-  const run=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="${F}" w:hAnsi="${F}" w:cs="${F}" w:eastAsia="${F}"/>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}<w:sz w:val="${o.sz||22}"/><w:lang w:val="it-IT"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
-  const par=(r,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??120}" w:line="${o.line||300}" w:lineRule="auto"/>${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${r}</w:p>`;
-  const ST={kick:[{b:1,sz:22,color:'555555'},{jc:'center',after:40}],h1:[{b:1,sz:30},{jc:'center',after:60}],sub:[{sz:22,color:'444444'},{jc:'center',after:40}],
-    h2:[{b:1,sz:26},{before:300,after:120,keep:1}],h3:[{b:1,sz:23},{before:220,after:100,keep:1}],h4:[{b:1,i:1,sz:22},{before:160,after:80,keep:1}],
-    item:[{b:1,sz:22},{before:140,after:40,keep:1}],p:[{sz:22},{jc:'both',after:120}],note:[{i:1,sz:22,color:'777777'},{after:120}],sign:[{sz:22},{jc:'right',after:0}]};
+  const run=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="${F}" w:hAnsi="${F}" w:cs="${F}" w:eastAsia="${F}"/>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}<w:sz w:val="${o.sz||20}"/><w:szCs w:val="${o.sz||20}"/><w:lang w:val="it-IT"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`;
+  const par=(r,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??120}" w:line="${o.line||360}" w:lineRule="${o.line?'auto':'exact'}"/>${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${r}</w:p>`;
+  const ST={kick:[{b:1,sz:20,color:'555555'},{jc:'center',after:40}],h1:[{b:1,sz:28},{jc:'center',after:60,line:276}],sub:[{sz:20,color:'444444'},{jc:'center',after:40}],
+    h2:[{b:1,sz:24},{before:300,after:120,keep:1,line:276}],h3:[{b:1,sz:22},{before:220,after:100,keep:1,line:276}],h4:[{b:1,i:1,sz:20},{before:160,after:80,keep:1}],
+    item:[{b:1,sz:20},{before:140,after:0,keep:1}],p:[{sz:20},{jc:'both',after:120}],note:[{i:1,sz:20,color:'777777'},{after:120}],sign:[{sz:20},{jc:'right',after:0}]};
   let body='';B.forEach((b,i)=>{const [ro,po]=ST[b.t]||ST.p;if(b.t==='sign'&&B[i-1]?.t!=='sign')body+=par('',{after:360});body+=par(run(b.text,ro),po)});
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${F}" w:hAnsi="${F}" w:cs="${F}" w:eastAsia="${F}"/><w:sz w:val="22"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${F}" w:hAnsi="${F}" w:cs="${F}" w:eastAsia="${F}"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="360" w:lineRule="exact"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
   return new Blob([zipStore([
     {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
     {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
@@ -2572,7 +2572,7 @@ const RPT_CSS=`.rk{text-align:center;font-weight:700;color:#555;letter-spacing:.
 h2{font-size:13pt;margin:18pt 0 6pt}h3{font-size:11.5pt;margin:14pt 0 5pt}h4{font-size:11pt;font-style:italic;margin:10pt 0 4pt}
 .ri{font-weight:700;margin:10pt 0 2pt}p{margin:0 0 7pt;text-align:justify}.rn{color:#777;font-style:italic}.rg{text-align:right}.rg1{margin-top:22pt}`;
 function rptPrint(B){
-  const css=`@page{size:A4;margin:2cm}body{font-family:'Century Gothic',CenturyGothic,AppleGothic,sans-serif;font-size:11pt;line-height:1.45;color:#111;margin:0}h2,h3,h4,.ri{break-after:avoid}${RPT_CSS}`;
+  const css=`@page{size:A4;margin:2cm}body{font-family:'Century Gothic',CenturyGothic,AppleGothic,sans-serif;font-size:10pt;line-height:18pt;color:#111;margin:0}h2,h3,h4,.ri{break-after:avoid}${RPT_CSS}`;
   const html=`<!doctype html><html lang="it"><head><meta charset="utf-8"><title>${esc(rptName('pdf').replace(/\.pdf$/,''))}</title><style>${css}</style></head><body>${rptHtml(B)}</body></html>`;
   const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(f);
   const d=f.contentDocument;d.open();d.write(html);d.close();
@@ -2630,7 +2630,7 @@ function renderReport(){
   $('#rpPasteOk').onclick=()=>{const B=parseReportText($('#rpPasteTxt').value);if(!B.length){toast('Incolla prima il testo.');return}
     R.blocks=B;rptSave();renderReport();toast('Testo di Claude inserito nella bozza.')};
   const ed=$('#rptEd');if(ed){ed.oninput=()=>{clearTimeout(ed._t);ed._t=setTimeout(keep,400)};ed.onblur=keep}
-  const dx=$('#rpDocx');if(dx)dx.onclick=()=>{keep();offerFile(rptName('docx'),rptDocx(R.blocks));rptMarkDone()};
+  const dx=$('#rpDocx');if(dx)dx.onclick=()=>{keep();offerFile(rptName('docx'),rptDocx(R.blocks),'REPORT');rptMarkDone()};
   const pf=$('#rpPdf');if(pf)pf.onclick=()=>{keep();rptPrint(R.blocks);rptMarkDone()};
 }
 
