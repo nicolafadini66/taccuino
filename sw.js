@@ -1,5 +1,5 @@
 /* Taccuino di scavo — funzionamento offline: l'app e le librerie restano sul dispositivo */
-const VERSIONE = 'taccuino-v18';
+const VERSIONE = 'taccuino-v19';
 const BASE = ['./', './index.html', './manifest.webmanifest', './manifest-campo.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const ESTERNI = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 
@@ -20,6 +20,7 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  if (e.request.url.indexOf('/comune/guida.js') > 0) return;           // guida comune delle app: sempre la più recente
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;                                   // le chiamate all'archivio passano sempre dalla rete
   if (/script\.google(usercontent)?\.com$/.test(url.hostname)) return;
